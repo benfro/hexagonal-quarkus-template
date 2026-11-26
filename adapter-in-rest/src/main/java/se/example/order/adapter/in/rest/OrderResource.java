@@ -26,7 +26,6 @@ import java.net.URI;
  */
 @Path("/orders")
 @Produces(MediaType.APPLICATION_JSON)
-@Consumes(MediaType.APPLICATION_JSON)
 @RequiredArgsConstructor
 @Tag(name = "Orders")
 public class OrderResource {
@@ -37,6 +36,7 @@ public class OrderResource {
     private final OrderRestMapper mapper;
 
     @POST
+    @Consumes(MediaType.APPLICATION_JSON)
     @Operation(summary = "Place an order")
     @APIResponse(responseCode = "201", description = "Order placed; Location header points at it")
     public Response place(@Valid @NotNull PlaceOrderRequest request) {
