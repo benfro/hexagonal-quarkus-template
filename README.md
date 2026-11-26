@@ -1,12 +1,12 @@
 # order-service: hexagonal Quarkus skeleton
 
-Ports and adapters with Quarkus, MapStruct, Lombok and PostgreSQL (Flyway).
+Ports and adapters with Quarkus, MapStruct, Lombok and PostgreSQL (Liquibase).
 
 ```
 domain/                   Order aggregate, value objects, rules. Plain Java (+ Lombok, compile time only)
 application/              port/in (use cases), port/out (OrderRepository), service/ (use case impls, @Transactional)
 adapter-in-rest/          JAX-RS resource, request/response DTOs, MapStruct mapper, exception -> HTTP mapping
-adapter-out-persistence/  JPA entity, Panache repository, MapStruct mapper, port implementation, Flyway migrations
+adapter-out-persistence/  JPA entity, Panache repository, MapStruct mapper, port implementation, Liquibase changelogs
 bootstrap/                Quarkus plugin, application.properties, producers (Clock), @QuarkusTest + ArchUnit
 ```
 

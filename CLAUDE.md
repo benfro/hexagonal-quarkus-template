@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-A hexagonal-architecture Quarkus skeleton (groupId `se.example.order`) demonstrating Order placement/cancellation. Built with Quarkus, MapStruct, Lombok, and PostgreSQL (Flyway).
+A hexagonal-architecture Quarkus skeleton (groupId `se.example.order`) demonstrating Order placement/cancellation. Built with Quarkus, MapStruct, Lombok, and PostgreSQL (Liquibase).
 
 This repo is meant to be used as a template: `init.sh` renames the Maven coordinates and base package (see README.md, "Using this as a template"). If invoked here, the groupId/package is still the placeholder `se.example.order` and hasn't been customized for a real project yet — don't treat that as a mistake to fix.
 
@@ -28,7 +28,7 @@ Five Maven modules, dependencies point inward: `bootstrap -> adapters -> applica
 - **domain** — `Order` aggregate root, value objects (`Money`, `OrderId`, `OrderLine`, `OrderStatus`), domain exceptions. Plain Java; Lombok is the only allowed dependency (compile-time only, via `provided` scope, so it's acceptable even here). No setters — all state changes go through behaviour methods (`place()`, `cancel()`, `addLine()`). Rebuilding an existing aggregate (e.g. from storage) uses `Order.reconstitute()...build()`, a private Lombok `@Builder`, distinct from the `create()` factory that runs creation invariants.
 - **application** — `port/in` (use case interfaces: `PlaceOrderUseCase`, `GetOrderUseCase`, `CancelOrderUseCase`), `port/out` (`OrderRepository`), `service/` (use case implementations). Services are package-private — everything outside this module goes through the ports. Only Jakarta spec APIs are allowed here (`cdi-api`, `transaction-api`, scope `provided`) — never Quarkus directly. `@Transactional` lives on the services: the transaction boundary is the use case, and the persistence adapter joins it.
 - **adapter-in-rest** — JAX-RS `OrderResource`, request/response DTOs, MapStruct mapper, and `OrderExceptionMappers` translating domain exceptions to HTTP responses.
-- **adapter-out-persistence** — `OrderEntity` (JPA, never leaves this module), Panache repository, MapStruct mapper (converts to/from the domain aggregate via `reconstitute()`), `OrderRepositoryAdapter` implementing the `OrderRepository` port, and Flyway migrations (`db/migration/`). `OrderLine`s are an `@ElementCollection(EAGER)`, saved via `merge` — the aggregate is always loaded and persisted whole, never partially.
+- **adapter-out-persistence** — `OrderEntity` (JPA, never leaves this module), Panache repository, MapStruct mapper (converts to/from the domain aggregate via `reconstitute()`), `OrderRepositoryAdapter` implementing the `OrderRepository` port, and Liquibase changelogs (`db/changeLog/`). `OrderLine`s are an `@ElementCollection(EAGER)`, saved via `merge` — the aggregate is always loaded and persisted whole, never partially.
 - **bootstrap** — the Quarkus runnable: `application.properties`, `ClockProducer` (injects `Clock` so use cases are deterministic in tests), and all integration/architecture tests.
 
 ### Cross-cutting conventions
