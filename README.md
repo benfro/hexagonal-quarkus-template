@@ -70,6 +70,24 @@ mvn install                                  # build + all tests
 mvn -f bootstrap/pom.xml quarkus:dev         # dev mode; live reload also covers the other modules
 ```
 
+By default, dev mode uses Dev Services: an ephemeral PostgreSQL container on a random port, wiped
+every restart. To point dev mode at a persistent database instead (e.g. a long-lived local Postgres
+you control), run with the `local-db` profile:
+
+```bash
+mvn -f bootstrap/pom.xml quarkus:dev -Dquarkus.profile=local-db
+```
+
+It connects to `jdbc:postgresql://localhost:5432/order_service` (user/password `order_service`) by
+default; override with the `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` env vars. Spin up a matching
+container once with:
+
+```bash
+docker run -d --name order-service-db -p 5432:5432 \
+  -e POSTGRES_DB=order_service -e POSTGRES_USER=order_service -e POSTGRES_PASSWORD=order_service \
+  postgres:18
+```
+
 ```bash
 curl -i -X POST localhost:8080/orders -H 'Content-Type: application/json' \
   -d '{"customerId":"c-1","lines":[{"productId":"p-1","quantity":2,"unitPrice":99.50}]}'
