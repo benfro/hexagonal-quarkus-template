@@ -99,6 +99,11 @@ OpenAPI document at `GET /q/openapi`; Swagger UI at `/q/swagger-ui` (dev/test on
 
 Production: `java -jar bootstrap/target/quarkus-app/quarkus-run.jar` with `DB_URL`, `DB_USERNAME` and `DB_PASSWORD` set.
 
+Container images: `bootstrap/src/main/docker/` has the standard Quarkus `Dockerfile.jvm`,
+`Dockerfile.legacy-jar`, `Dockerfile.native` and `Dockerfile.native-micro` — each file's header comment
+has the matching build/run commands (e.g. `docker build -f src/main/docker/Dockerfile.jvm -t
+quarkus/order-bootstrap-jvm .` from `bootstrap/`, after `mvn install`).
+
 ## Adding a new REST endpoint
 
 Working outside-in through the layers for a new endpoint:
