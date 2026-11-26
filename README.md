@@ -87,12 +87,18 @@ container once, bootstrapped with `bootstrap/src/main/docker/init-db.sql`:
 ```bash
 docker run -d --name order-service-db -p 5432:5432 \
   -e POSTGRES_PASSWORD=postgres \
+  -v order-service-db-data:/var/lib/postgresql \
   -v "$(pwd)/bootstrap/src/main/docker/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro" \
   postgres:18
 ```
 
 `POSTGRES_PASSWORD` here is only for the image's own one-time bootstrap superuser — the app never
-uses it, since `init-db.sql` creates the real roles below.
+uses it, since `init-db.sql` creates the real roles below. The named volume is what makes this
+container's data durable across restarts/recreation, not just across app restarts.
+
+To wipe it and start completely from scratch (fresh roles, fresh schema, no data), run
+`bootstrap/src/main/docker/reset-local-db.sh` — it removes the container and volume above and
+recreates both from the same command.
 
 ```bash
 curl -i -X POST localhost:8080/orders -H 'Content-Type: application/json' \
@@ -140,6 +146,25 @@ Container images: `bootstrap/src/main/docker/` has the standard Quarkus `Dockerf
 has the matching build/run commands (e.g. `docker build -f src/main/docker/Dockerfile.jvm -t
 quarkus/order-bootstrap-jvm .` from `bootstrap/`, after `mvn install`).
 
+## CI/CD
+
+`.gitlab-ci.yml` runs the same `mvn install` locally used in dev (Dev Services/Testcontainers
+included, via a `docker:dind` service — no separate CI test profile to keep in sync), then on the
+default branch builds `Dockerfile.jvm` and pushes it to this project's own GitLab Container
+Registry (`$CI_REGISTRY_IMAGE`, using GitLab's built-in registry credentials — no extra setup),
+then triggers a downstream Jenkins job with the image tag it just pushed.
+
+Configure these masked GitLab CI/CD variables (Settings → CI/CD → Variables) for the last stage
+to work:
+
+- `JENKINS_URL` — base URL of the Jenkins instance.
+- `JENKINS_JOB` — name of the job to trigger.
+- `JENKINS_TOKEN` — that job's remote-trigger token.
+
+`Jenkinsfile`'s `Deploy` stage is an intentional placeholder — this is a template repo with no
+real target environment defined anywhere (no k8s manifests, no docker-compose, no SSH config).
+Replace it with whatever actually ships the image in your environment.
+
 ## Adding a new REST endpoint
 
 Working outside-in through the layers for a new endpoint:
@@ -166,6 +191,22 @@ If you haven't worked with Quarkus before, these guides cover the mechanics abov
   `/q/swagger-ui` endpoint (already enabled in this project) are generated and customized.
 - [Getting Started Testing](https://quarkus.io/guides/getting-started-testing) — `@QuarkusTest`,
   `@InjectMock`, and `RestAssured`, as used in `OrderResourceTest` and `OrderApiTest`.
+
+## Adding a schema change
+
+1. Add a new `adapter-out-persistence/src/main/resources/db/changeLog/NNN-description.sql`
+   (Liquibase formatted SQL — `--liquibase formatted sql` header, then `--changeset
+   order-service:NNN-description`), following `001-create-orders.sql` as the plain example.
+2. Add the matching `<include file="db/changeLog/NNN-description.sql"
+   relativeToChangelogFile="false"/>` line to `db.changelog-master.xml`.
+3. **Watch the `persistent-db` context.** Changesets run everywhere — including Dev Services —
+   by default. Only tag a changeset `context:persistent-db` (see
+   `002-create-order-data-views.sql`) if it depends on something `init-db.sql` sets up that Dev
+   Services doesn't have (currently: the `order_service_data` schema and the
+   migrator/app/readonly roles). Get this backwards and you either break Dev Services silently,
+   or ship a schema change that never reaches `local-db`/prod.
+4. Verify with `mvn install` (or `mvn -pl bootstrap test -Dtest=OrderRepositoryAdapterTest`) —
+   that's what actually runs your new changeset against a real (Dev Services) Postgres.
 
 ## Design decisions worth knowing
 
