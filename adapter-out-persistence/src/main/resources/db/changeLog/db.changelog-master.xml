@@ -6,5 +6,6 @@
             http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
 
     <include file="db/changeLog/001-create-orders.sql" relativeToChangelogFile="false"/>
+    <include file="db/changeLog/002-create-order-data-views.sql" relativeToChangelogFile="false"/>
 
 </databaseChangeLog>

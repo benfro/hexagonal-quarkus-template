@@ -78,15 +78,21 @@ you control), run with the `local-db` profile:
 mvn -f bootstrap/pom.xml quarkus:dev -Dquarkus.profile=local-db
 ```
 
-It connects to `jdbc:postgresql://localhost:5432/order_service` (user/password `order_service`) by
-default; override with the `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` env vars. Spin up a matching
-container once with:
+It connects to `jdbc:postgresql://localhost:5432/order_service`, with Liquibase migrations and
+the app's runtime queries authenticating as two different roles (see "Database roles and
+schemas" below); override either with the `DB_URL`, `DB_USERNAME`/`DB_PASSWORD` (app role) and
+`DB_MIGRATOR_USERNAME`/`DB_MIGRATOR_PASSWORD` (migrator role) env vars. Spin up a matching
+container once, bootstrapped with `bootstrap/src/main/docker/init-db.sql`:
 
 ```bash
 docker run -d --name order-service-db -p 5432:5432 \
-  -e POSTGRES_DB=order_service -e POSTGRES_USER=order_service -e POSTGRES_PASSWORD=order_service \
+  -e POSTGRES_PASSWORD=postgres \
+  -v "$(pwd)/bootstrap/src/main/docker/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro" \
   postgres:18
 ```
+
+`POSTGRES_PASSWORD` here is only for the image's own one-time bootstrap superuser — the app never
+uses it, since `init-db.sql` creates the real roles below.
 
 ```bash
 curl -i -X POST localhost:8080/orders -H 'Content-Type: application/json' \
@@ -97,7 +103,37 @@ curl -X POST localhost:8080/orders/<id>/cancel
 
 OpenAPI document at `GET /q/openapi`; Swagger UI at `/q/swagger-ui` (dev/test only by default).
 
-Production: `java -jar bootstrap/target/quarkus-app/quarkus-run.jar` with `DB_URL`, `DB_USERNAME` and `DB_PASSWORD` set.
+### Database roles and schemas
+
+`local-db` and production both split the database credential in two, instead of giving the
+running app DDL rights it never needs:
+
+- **`order_service_migrator`** — DDL only. Used exclusively by Liquibase at startup
+  (`quarkus.liquibase.username`/`password`) to create/alter tables in `public` and views in
+  `order_service_data`.
+- **`order_service_app`** — DML only (`SELECT`/`INSERT`/`UPDATE`/`DELETE`), used by
+  Hibernate/Panache at runtime. Cannot create or alter anything.
+- **`order_service_readonly`** — `SELECT` on `order_service_data` only; never on `public`
+  directly. For reporting/BI/other services that should see a stable, redactable read surface
+  rather than the live table shape.
+
+`bootstrap/src/main/docker/init-db.sql` provisions the database, the three roles, and —
+critically — `ALTER DEFAULT PRIVILEGES FOR ROLE order_service_migrator ...`: a one-time policy
+saying "whatever this role creates from now on is automatically visible to the right role."
+Because of that, Liquibase changesets never need their own `GRANT` statements, no matter how many
+more tables or views get added later. This bootstrap only ever needs to run once per database,
+by whoever provisions it (a DBA, Terraform, or the `docker run` above for local dev) — Liquibase
+can't create its own login role, so this can't be a changeset.
+
+The view-creation changeset (`002-create-order-data-views.sql`) is tagged with Liquibase context
+`persistent-db`, activated only for `local-db`/`prod` (`quarkus.liquibase.contexts`). Dev
+Services' ephemeral container has none of this — no extra roles, no `order_service_data` schema
+— so `dev`/`test` set their own non-matching context and that changeset is skipped there; nothing
+else changes for the default dev-mode/test flow.
+
+Production: `java -jar bootstrap/target/quarkus-app/quarkus-run.jar` with `DB_URL`,
+`DB_USERNAME`/`DB_PASSWORD` (app role) and `DB_MIGRATOR_USERNAME`/`DB_MIGRATOR_PASSWORD`
+(migrator role) set.
 
 Container images: `bootstrap/src/main/docker/` has the standard Quarkus `Dockerfile.jvm`,
 `Dockerfile.legacy-jar`, `Dockerfile.native` and `Dockerfile.native-micro` — each file's header comment
