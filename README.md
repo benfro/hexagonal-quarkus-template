@@ -85,9 +85,9 @@ schemas" below); override either with the `DB_URL`, `DB_USERNAME`/`DB_PASSWORD` 
 container once, bootstrapped with `bootstrap/src/main/docker/init-db.sql`:
 
 ```bash
-docker run -d --name order-service-db -p 5432:5432 \
+docker run -d --name db -p 5432:5432 \
   -e POSTGRES_PASSWORD=postgres \
-  -v order-service-db-data:/var/lib/postgresql \
+  -v db-data:/var/lib/postgresql \
   -v "$(pwd)/bootstrap/src/main/docker/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro" \
   postgres:18
 ```
@@ -114,17 +114,17 @@ OpenAPI document at `GET /q/openapi`; Swagger UI at `/q/swagger-ui` (dev/test on
 `local-db` and production both split the database credential in two, instead of giving the
 running app DDL rights it never needs:
 
-- **`order_service_migrator`** — DDL only. Used exclusively by Liquibase at startup
+- **`migrator`** — DDL only. Used exclusively by Liquibase at startup
   (`quarkus.liquibase.username`/`password`) to create/alter tables in `public` and views in
-  `order_service_data`.
-- **`order_service_app`** — DML only (`SELECT`/`INSERT`/`UPDATE`/`DELETE`), used by
+  `data`.
+- **`app`** — DML only (`SELECT`/`INSERT`/`UPDATE`/`DELETE`), used by
   Hibernate/Panache at runtime. Cannot create or alter anything.
-- **`order_service_readonly`** — `SELECT` on `order_service_data` only; never on `public`
+- **`readonly`** — `SELECT` on `data` only; never on `public`
   directly. For reporting/BI/other services that should see a stable, redactable read surface
   rather than the live table shape.
 
 `bootstrap/src/main/docker/init-db.sql` provisions the database, the three roles, and —
-critically — `ALTER DEFAULT PRIVILEGES FOR ROLE order_service_migrator ...`: a one-time policy
+critically — `ALTER DEFAULT PRIVILEGES FOR ROLE migrator ...`: a one-time policy
 saying "whatever this role creates from now on is automatically visible to the right role."
 Because of that, Liquibase changesets never need their own `GRANT` statements, no matter how many
 more tables or views get added later. This bootstrap only ever needs to run once per database,
@@ -133,7 +133,7 @@ can't create its own login role, so this can't be a changeset.
 
 The view-creation changeset (`002-create-order-data-views.sql`) is tagged with Liquibase context
 `persistent-db`, activated only for `local-db`/`prod` (`quarkus.liquibase.contexts`). Dev
-Services' ephemeral container has none of this — no extra roles, no `order_service_data` schema
+Services' ephemeral container has none of this — no extra roles, no `data` schema
 — so `dev`/`test` set their own non-matching context and that changeset is skipped there; nothing
 else changes for the default dev-mode/test flow.
 
@@ -196,13 +196,13 @@ If you haven't worked with Quarkus before, these guides cover the mechanics abov
 
 1. Add a new `adapter-out-persistence/src/main/resources/db/changeLog/NNN-description.sql`
    (Liquibase formatted SQL — `--liquibase formatted sql` header, then `--changeset
-   order-service:NNN-description`), following `001-create-orders.sql` as the plain example.
+   order:NNN-description`), following `001-create-orders.sql` as the plain example.
 2. Add the matching `<include file="db/changeLog/NNN-description.sql"
    relativeToChangelogFile="false"/>` line to `db.changelog-master.xml`.
 3. **Watch the `persistent-db` context.** Changesets run everywhere — including Dev Services —
    by default. Only tag a changeset `context:persistent-db` (see
    `002-create-order-data-views.sql`) if it depends on something `init-db.sql` sets up that Dev
-   Services doesn't have (currently: the `order_service_data` schema and the
+   Services doesn't have (currently: the `data` schema and the
    migrator/app/readonly roles). Get this backwards and you either break Dev Services silently,
    or ship a schema change that never reaches `local-db`/prod.
 4. Verify with `mvn install` (or `mvn -pl bootstrap test -Dtest=OrderRepositoryAdapterTest`) —

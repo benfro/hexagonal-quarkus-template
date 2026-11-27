@@ -15,13 +15,13 @@ fi
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-"$engine" rm -f order-service-db >/dev/null 2>&1 || true
-"$engine" volume rm order-service-db-data >/dev/null 2>&1 || true
+"$engine" rm -f db >/dev/null 2>&1 || true
+"$engine" volume rm db-data >/dev/null 2>&1 || true
 
-"$engine" run -d --name order-service-db -p 5432:5432 \
+"$engine" run -d --name db -p 5432:5432 \
   -e POSTGRES_PASSWORD=postgres \
-  -v order-service-db-data:/var/lib/postgresql \
+  -v db-data:/var/lib/postgresql \
   -v "${script_dir}/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro" \
   postgres:18
 
-echo "order-service-db reset and recreated (engine: ${engine})."
+echo "db reset and recreated (engine: ${engine})."

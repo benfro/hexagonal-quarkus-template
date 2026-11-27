@@ -1,6 +1,6 @@
 --liquibase formatted sql
 
---changeset order-service:001-create-orders
+--changeset order:001-create-orders
 create table orders
 (
     id          bigint generated always as identity primary key,
