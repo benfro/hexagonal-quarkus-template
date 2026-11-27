@@ -9,17 +9,17 @@
         <version>1.0.0-SNAPSHOT</version>
     </parent>
 
-    <artifactId>order-bootstrap</artifactId>
+    <artifactId>bootstrap</artifactId>
     <description>Assembles the application: adapters + config + wiring. The only module with the Quarkus plugin.</description>
 
     <dependencies>
         <dependency>
             <groupId>se.example.order</groupId>
-            <artifactId>order-adapter-in-rest</artifactId>
+            <artifactId>adapter-in-rest</artifactId>
         </dependency>
         <dependency>
             <groupId>se.example.order</groupId>
-            <artifactId>order-adapter-out-persistence</artifactId>
+            <artifactId>adapter-out-persistence</artifactId>
         </dependency>
         <dependency>
             <groupId>io.quarkus</groupId>

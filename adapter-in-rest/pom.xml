@@ -9,13 +9,13 @@
         <version>1.0.0-SNAPSHOT</version>
     </parent>
 
-    <artifactId>order-adapter-in-rest</artifactId>
+    <artifactId>adapter-in-rest</artifactId>
     <description>Driving adapter: HTTP/JSON. Talks to the application only through in-ports.</description>
 
     <dependencies>
         <dependency>
             <groupId>se.example.order</groupId>
-            <artifactId>order-application</artifactId>
+            <artifactId>application</artifactId>
         </dependency>
         <dependency>
             <groupId>io.quarkus</groupId>

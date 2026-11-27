@@ -54,22 +54,22 @@
             <!-- Own modules -->
             <dependency>
                 <groupId>se.example.order</groupId>
-                <artifactId>order-domain</artifactId>
+                <artifactId>domain</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
                 <groupId>se.example.order</groupId>
-                <artifactId>order-application</artifactId>
+                <artifactId>application</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
                 <groupId>se.example.order</groupId>
-                <artifactId>order-adapter-in-rest</artifactId>
+                <artifactId>adapter-in-rest</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
                 <groupId>se.example.order</groupId>
-                <artifactId>order-adapter-out-persistence</artifactId>
+                <artifactId>adapter-out-persistence</artifactId>
                 <version>${project.version}</version>
             </dependency>
 

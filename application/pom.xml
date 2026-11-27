@@ -9,13 +9,13 @@
         <version>1.0.0-SNAPSHOT</version>
     </parent>
 
-    <artifactId>order-application</artifactId>
+    <artifactId>application</artifactId>
     <description>Ports and use cases. Depends on the domain plus Jakarta spec APIs only, no Quarkus.</description>
 
     <dependencies>
         <dependency>
             <groupId>se.example.order</groupId>
-            <artifactId>order-domain</artifactId>
+            <artifactId>domain</artifactId>
         </dependency>
 
         <!-- Spec APIs only (the "pragmatic" variant). The runtime comes from Quarkus in bootstrap. -->

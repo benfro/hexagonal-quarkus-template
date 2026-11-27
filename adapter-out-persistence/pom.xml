@@ -9,13 +9,13 @@
         <version>1.0.0-SNAPSHOT</version>
     </parent>
 
-    <artifactId>order-adapter-out-persistence</artifactId>
+    <artifactId>adapter-out-persistence</artifactId>
     <description>Driven adapter: PostgreSQL via Hibernate ORM/Panache. Implements out-ports.</description>
 
     <dependencies>
         <dependency>
             <groupId>se.example.order</groupId>
-            <artifactId>order-application</artifactId>
+            <artifactId>application</artifactId>
         </dependency>
         <dependency>
             <groupId>io.quarkus</groupId>

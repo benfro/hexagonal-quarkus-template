@@ -9,7 +9,7 @@
         <version>1.0.0-SNAPSHOT</version>
     </parent>
 
-    <artifactId>order-domain</artifactId>
+    <artifactId>domain</artifactId>
     <description>Pure domain model. No framework dependencies (Lombok is compile-time only).</description>
 
     <dependencies>
