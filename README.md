@@ -131,6 +131,16 @@ more tables or views get added later. This bootstrap only ever needs to run once
 by whoever provisions it (a DBA, Terraform, or the `docker run` above for local dev) — Liquibase
 can't create its own login role, so this can't be a changeset.
 
+Nothing in this app's Dockerfiles, CI, or deploy process runs `init-db.sql` automatically — it
+only runs when something explicitly mounts it as a Postgres init script or a human runs it by
+hand, so a pod/container restart in prod cannot trigger it and cannot touch already-populated
+data. If/when you stand up a real prod Postgres, don't carry over the local-dev convenience of
+mounting `init-db.sql` into an automated pod-start path against a *persistent* volume the way
+`reset-local-db.sh` does — the official Postgres image only runs `docker-entrypoint-initdb.d`
+scripts on first init (empty `PGDATA`), and `CREATE DATABASE`/`CREATE ROLE` would simply fail
+rather than drop anything if accidentally rerun, but treat provisioning as a one-time
+DBA/Terraform/IaC step, not part of the app's deploy lifecycle.
+
 The view-creation changeset (`002-create-order-data-views.sql`) is tagged with Liquibase context
 `persistent-db`, activated only for `local-db`/`prod` (`quarkus.liquibase.contexts`). Dev
 Services' ephemeral container has none of this — no extra roles, no `data` schema
