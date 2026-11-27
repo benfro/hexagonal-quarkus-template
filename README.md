@@ -1,5 +1,7 @@
 # order-service: hexagonal Quarkus skeleton
 
+*[Svenska](README_sv.md)*
+
 Ports and adapters with Quarkus, MapStruct, Lombok and PostgreSQL (Liquibase).
 
 ```
