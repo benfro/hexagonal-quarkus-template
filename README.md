@@ -50,11 +50,13 @@ Background reading, roughly in the order it helps to read them:
 This repo is meant to be cloned and renamed, not forked as-is. Two steps:
 
 1. **Rename the Maven coordinates and base package.** Run `./init.sh <new-group-id> <new-artifact-prefix>`,
-   e.g. `./init.sh com.acme.shop shop`. It rewrites the groupId/package (`se.example.order`), the module
-   artifactIds (`order-domain`, `order-application`, ...) and `quarkus.application.name`, and moves the
-   `src/.../se/example/order` directories to match. Use `--dry-run` first to preview. Commit your clone to
-   git before running it (`git init && git add -A && git commit -m init`) — it edits files and moves
-   directories in place with no built-in undo.
+   e.g. `./init.sh com.acme.shop shop`. It rewrites the groupId/package (`se.example.order`), prefixes the
+   module artifactIds (`domain`, `application`, `adapter-in-rest`, `adapter-out-persistence`, `bootstrap`,
+   `parent`) with your chosen prefix (e.g. `shop-domain`, `shop-application`, ...), and moves the
+   `src/.../se/example/order` directories to match. It does not touch `quarkus.application.name` — that's
+   left as the placeholder `change-me` for you to set by hand. Use `--dry-run` first to preview. Commit
+   your clone to git before running it (`git init && git add -A && git commit -m init`) — it edits files
+   and moves directories in place with no built-in undo.
 2. **Replace the sample `Order` domain.** The script above only touches coordinates/package — it
    deliberately does not rename the `Order`/`OrderLine`/`orders` business logic, since that's the example
    you're meant to replace with your own aggregate, use cases, REST resource, entity and migration. Use the
@@ -233,9 +235,13 @@ If you haven't worked with Quarkus before, these guides cover the mechanics abov
   rebuilt with Lombok's `@Builder(builderMethodName = "reconstitute")`, which MapStruct uses
   automatically. `lombok-mapstruct-binding` in the processor path is what makes Lombok and MapStruct cooperate.
 - **Strict mapping.** `-Amapstruct.unmappedTargetPolicy=ERROR`: a new field that isn't mapped breaks the build.
-- **Aggregate loading.** Lines are an `@ElementCollection(EAGER)` and saved with `merge`, so the aggregate is
-  always loaded and stored whole.
 - **Time.** `Clock` is produced in bootstrap and injected, so the use cases are deterministic in tests.
+
+The list above are decisions this template makes for *any* aggregate you put behind it. The sample `Order`
+aggregate specifically loads its `OrderLine`s as an `@ElementCollection(EAGER)` and saves via `merge`, so
+it's always loaded and stored whole — that's a property of this one example, not a prescriptive choice.
+Your own aggregate may legitimately want lazy collections, separate child entities, or partial updates;
+pick what fits its own shape when you replace `Order`.
 
 ## Testing pyramid
 

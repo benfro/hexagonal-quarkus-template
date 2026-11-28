@@ -51,11 +51,14 @@ Bakgrundsläsning, ungefär i den ordning det är till hjälp att läsa dem:
 Detta repo är tänkt att klonas och döpas om, inte forkas som det är. Två steg:
 
 1. **Döp om Maven-koordinaterna och bas-paketet.** Kör `./init.sh <new-group-id> <new-artifact-prefix>`,
-   t.ex. `./init.sh com.acme.shop shop`. Det skriver om groupId/paketet (`se.example.order`), modulernas
-   artifactIds (`order-domain`, `order-application`, ...) och `quarkus.application.name`, samt flyttar
-   katalogerna `src/.../se/example/order` i enlighet med detta. Använd `--dry-run` först för att
-   förhandsgranska. Commita din klon till git innan du kör det (`git init && git add -A && git commit -m init`)
-   — det redigerar filer och flyttar kataloger på plats utan inbyggd ångra-funktion.
+   t.ex. `./init.sh com.acme.shop shop`. Det skriver om groupId/paketet (`se.example.order`), prefixar
+   modulernas artifactIds (`domain`, `application`, `adapter-in-rest`, `adapter-out-persistence`,
+   `bootstrap`, `parent`) med ditt valda prefix (t.ex. `shop-domain`, `shop-application`, ...), och
+   flyttar katalogerna `src/.../se/example/order` i enlighet med detta. Det rör inte
+   `quarkus.application.name` — den lämnas som platshållaren `change-me` för dig att sätta för hand.
+   Använd `--dry-run` först för att förhandsgranska. Commita din klon till git innan du kör det
+   (`git init && git add -A && git commit -m init`) — det redigerar filer och flyttar kataloger på plats
+   utan inbyggd ångra-funktion.
 2. **Ersätt exempel-domänen `Order`.** Skriptet ovan rör bara koordinater/paket — det döper medvetet inte
    om affärslogiken för `Order`/`OrderLine`/`orders`, eftersom det är exemplet du ska ersätta med ditt eget
    aggregat, dina use cases, din REST-resurs, entitet och migrering. Använd den befintliga `Order`-skivan
@@ -236,9 +239,13 @@ Om du inte har arbetat med Quarkus tidigare går dessa guider igenom mekaniken o
   samarbetar.
 - **Strikt mappning.** `-Amapstruct.unmappedTargetPolicy=ERROR`: ett nytt fält som inte mappas gör att
   bygget går sönder.
-- **Laddning av aggregat.** Lines är en `@ElementCollection(EAGER)` och sparas med `merge`, så aggregatet
-  laddas och lagras alltid i sin helhet.
 - **Tid.** `Clock` produceras i bootstrap och injiceras, så att use cases blir deterministiska i tester.
+
+Listan ovan är beslut som denna mall tar för *vilket* aggregat du än sätter bakom den. Exempel-aggregatet
+`Order` laddar specifikt sina `OrderLine`s som en `@ElementCollection(EAGER)` och sparar via `merge`, så
+det laddas och lagras alltid i sin helhet — det är en egenskap hos just detta exempel, inte ett
+föreskrivande val. Ditt eget aggregat kan mycket väl vilja ha lata collections, separata child-entiteter
+eller partiella uppdateringar; välj det som passar dess egen form när du ersätter `Order`.
 
 ## Testpyramid
 

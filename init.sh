@@ -5,12 +5,16 @@ usage() {
   cat <<'EOF'
 Usage: ./init.sh [--dry-run] <new-group-id> <new-artifact-prefix>
 
-Rewrites this template's placeholder Maven coordinates and base package
-("se.example.order", artifact prefix "order") to your own, in place.
+Rewrites this template's placeholder Maven groupId/package ("se.example.order")
+to your own, and prefixes the module artifactIds (currently the bare layer
+names "domain", "application", "adapter-in-rest", "adapter-out-persistence",
+"bootstrap", "parent") with your chosen prefix, in place.
 
   --dry-run              print what would change, without touching anything
   <new-group-id>         also used as the base package, e.g. com.acme.shop
-  <new-artifact-prefix>  e.g. shop -> shop-domain, shop-application, shop-service, ...
+  <new-artifact-prefix>  e.g. shop -> shop-domain, shop-application,
+                         shop-adapter-in-rest, shop-adapter-out-persistence,
+                         shop-bootstrap, shop-parent
 
 Example:
   ./init.sh com.acme.shop shop
@@ -18,7 +22,9 @@ Example:
 This only renames Maven coordinates and the Java base package. It does NOT
 rename the "Order" example domain (Order, OrderLine, the orders table, the
 /orders REST endpoint, ...) - that's sample business logic meant for you to
-replace by hand. See README.md, "Using this as a template".
+replace by hand. See README.md, "Using this as a template". It also does NOT
+touch quarkus.application.name - that's left as the placeholder "change-me"
+in bootstrap/src/main/resources/application.properties for you to set by hand.
 
 Run this once, right after cloning, before adding your own code. If this
 isn't already a git repository, commit first (git init && git add -A &&
@@ -41,7 +47,7 @@ NEW_GROUP_ID="$1"
 NEW_ARTIFACT_PREFIX="$2"
 
 OLD_GROUP_ID="se.example.order"
-OLD_ARTIFACT_PREFIX="order"
+MODULE_ARTIFACT_IDS=(domain application adapter-in-rest adapter-out-persistence bootstrap parent)
 
 PKG_RE='^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$'
 PREFIX_RE='^[a-z][a-z0-9]*(-[a-z0-9]+)*$'
@@ -66,8 +72,8 @@ if [[ "$DRY_RUN" == false && ! -d .git ]]; then
 fi
 
 echo "groupId / base package : $OLD_GROUP_ID -> $NEW_GROUP_ID"
-echo "artifact prefix        : $OLD_ARTIFACT_PREFIX-*   -> $NEW_ARTIFACT_PREFIX-*"
-echo "app name (properties)  : $OLD_ARTIFACT_PREFIX-service -> $NEW_ARTIFACT_PREFIX-service"
+echo "module artifactIds     : domain/application/adapter-in-rest/adapter-out-persistence/bootstrap/parent -> ${NEW_ARTIFACT_PREFIX}-*"
+echo "app name (properties)  : left as-is (\"change-me\") - set quarkus.application.name by hand"
 [[ "$DRY_RUN" == true ]] && echo "(dry run - no files will be changed)"
 echo
 
@@ -81,16 +87,21 @@ apply_text_replacement() {
   fi
 }
 
+# groupId/package: a long, unique dotted name, safe to rewrite anywhere it appears.
 while IFS= read -r -d '' file; do
   apply_text_replacement "$OLD_GROUP_ID" "$NEW_GROUP_ID" "$file"
-  apply_text_replacement "${OLD_ARTIFACT_PREFIX}-service" "${NEW_ARTIFACT_PREFIX}-service" "$file"
-  apply_text_replacement "${OLD_ARTIFACT_PREFIX}-domain" "${NEW_ARTIFACT_PREFIX}-domain" "$file"
-  apply_text_replacement "${OLD_ARTIFACT_PREFIX}-application" "${NEW_ARTIFACT_PREFIX}-application" "$file"
-  apply_text_replacement "${OLD_ARTIFACT_PREFIX}-adapter-in-rest" "${NEW_ARTIFACT_PREFIX}-adapter-in-rest" "$file"
-  apply_text_replacement "${OLD_ARTIFACT_PREFIX}-adapter-out-persistence" "${NEW_ARTIFACT_PREFIX}-adapter-out-persistence" "$file"
-  apply_text_replacement "${OLD_ARTIFACT_PREFIX}-bootstrap" "${NEW_ARTIFACT_PREFIX}-bootstrap" "$file"
 done < <(find . \( -path './.git' -o -name target \) -prune -o \
   \( -name 'pom.xml' -o -name '*.properties' -o -name '*.java' -o -name '*.md' \) -print0)
+
+# module artifactIds: bare layer names ("domain", "application", ...) collide with ordinary
+# prose and package segments, so only rewrite them inside the exact <artifactId> tag, and only
+# in pom.xml files.
+while IFS= read -r -d '' file; do
+  for artifact_id in "${MODULE_ARTIFACT_IDS[@]}"; do
+    apply_text_replacement "<artifactId>${artifact_id}</artifactId>" \
+      "<artifactId>${NEW_ARTIFACT_PREFIX}-${artifact_id}</artifactId>" "$file"
+  done
+done < <(find . \( -path './.git' -o -name target \) -prune -o -name 'pom.xml' -print0)
 
 OLD_PKG_PATH=$(printf '%s' "$OLD_GROUP_ID" | tr '.' '/')
 NEW_PKG_PATH=$(printf '%s' "$NEW_GROUP_ID" | tr '.' '/')
@@ -120,6 +131,7 @@ else
   echo
   echo "Done. Next:"
   echo "  mvn install"
-  echo "Then replace the sample Order domain (see README.md) and delete this script"
-  echo "if you won't need it again."
+  echo "Then set quarkus.application.name in bootstrap/src/main/resources/application.properties,"
+  echo "replace the sample Order domain (see README.md), and delete this script if you won't"
+  echo "need it again."
 fi
