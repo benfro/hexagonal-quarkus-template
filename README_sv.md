@@ -15,6 +15,25 @@ bootstrap/                Quarkus-plugin, application.properties, producers (Clo
 Beroenden pekar inåt: `bootstrap -> adapters -> application -> domain`. Maven garanterar modulriktningen;
 `ArchitectureTest` garanterar resten (ingen JPA eller Quarkus i kärnan, adaptrarna är oberoende av varandra).
 
+## Snabbstart
+
+Kräver JDK 21+, Maven 3.9+ och Docker eller Podman igång (för Dev Services — se "Köra" nedan).
+
+```bash
+mvn install                                  # bygg + alla tester (startar en tillfällig PostgreSQL)
+mvn -f bootstrap/pom.xml quarkus:dev         # dev-läge, live reload, kortlivad PostgreSQL på en slumpmässig port
+```
+
+```bash
+curl -i -X POST localhost:8080/orders -H 'Content-Type: application/json' \
+  -d '{"customerId":"c-1","lines":[{"productId":"p-1","quantity":2,"unitPrice":99.50}]}'
+curl localhost:8080/orders/<id>
+```
+
+Det är hela den gyllene vägen utan någon uppsättning — Dev Services provisionerar och rensar PostgreSQL
+åt dig. Läs vidare för arkitekturen, hur man istället pekar mot en beständig lokal databas, och hur man
+använder detta repo som en mall för din egen tjänst.
+
 ## Arkitektur, på helikopternivå: ports och adapters
 
 Detta är en implementation av **Ports and Adapters** (även kallat **Hexagonal Architecture**), mönstret
@@ -64,6 +83,14 @@ Detta repo är tänkt att klonas och döpas om, inte forkas som det är. Två st
    aggregat, dina use cases, din REST-resurs, entitet och migrering. Använd den befintliga `Order`-skivan
    (en klass/test per modul) som mall för vilken form varje lager ska ha.
 
+**Döpa om den lokala databasen.** `order_service` (används av `local-db`-profilen, se "Köra" nedan) är
+hårdkodat i två filer: `bootstrap/src/main/docker/init-db.sql` (`create database order_service;` samt
+grants) och `%local-db`-standardvärdet i `bootstrap/src/main/resources/application.properties`. Skicka ett
+tredje argument till `init.sh` för att skriva om båda på en gång, t.ex.
+`./init.sh com.acme.shop shop shop_service`; README-texten som nämner `order_service` lämnas för dig att
+uppdatera för hand. Produktion hårdkodar aldrig ett databasnamn — den tar alltid hela
+anslutningssträngen från miljövariabeln `DB_URL` — så detta spelar bara roll för lokal utveckling.
+
 Om du hostar detta på GitHub kan du också markera repot som ett "Template repository" i Settings, så att
 `git clone` ersätts av den gröna knappen "Use this template".
 
@@ -91,6 +118,10 @@ endera med miljövariablerna `DB_URL`, `DB_USERNAME`/`DB_PASSWORD` (app-rollen) 
 `DB_MIGRATOR_USERNAME`/`DB_MIGRATOR_PASSWORD` (migrator-rollen). Starta en matchande container en gång,
 bootstrappad med `bootstrap/src/main/docker/init-db.sql`:
 
+Innan du kör detta: Docker (eller Podman) måste vara igång, och port 5432 måste vara fri — en
+systeminstallerad Postgres eller en annan container som redan lyssnar där gör att detta misslyckas med
+ett port-bind-fel, inte ett tydligt meddelande som pekar på orsaken.
+
 ```bash
 docker run -d --name db -p 5432:5432 \
   -e POSTGRES_PASSWORD=postgres \
@@ -101,7 +132,15 @@ docker run -d --name db -p 5432:5432 \
 
 `POSTGRES_PASSWORD` här är bara för avbildningens egen engångs-bootstrap-superanvändare — appen använder
 den aldrig, eftersom `init-db.sql` skapar de riktiga rollerna nedan. Den namngivna volymen är det som gör
-containerns data beständig över omstarter/återskapanden, inte bara över appens omstarter.
+containerns data beständig över omstarter/återskapanden, inte bara över appens omstarter. Lösenorden
+`init-db.sql` sätter för `migrator`/`app`/`readonly` är standardvärden i klartext avsedda enbart för denna
+lokala container — återanvänd dem aldrig mot en riktig databas.
+
+Verifiera att rollerna kom upp korrekt innan du litar på att appen kan ansluta:
+
+```bash
+docker exec -it -e PGPASSWORD=app db psql -U app -d order_service -c '\dn'   # app-rollen kan ansluta, ser public- och data-scheman
+```
 
 För att rensa den och börja helt om från början (nya roller, nytt schema, ingen data), kör
 `bootstrap/src/main/docker/reset-local-db.sh` — det tar bort containern och volymen ovan och återskapar

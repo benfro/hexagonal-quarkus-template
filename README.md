@@ -15,6 +15,25 @@ bootstrap/                Quarkus plugin, application.properties, producers (Clo
 Dependencies point inward: `bootstrap -> adapters -> application -> domain`. Maven enforces the module
 direction; `ArchitectureTest` enforces the rest (no JPA or Quarkus in the core, adapters independent of each other).
 
+## Quickstart
+
+Requires JDK 21+, Maven 3.9+, and Docker or Podman running (for Dev Services — see "Run" below).
+
+```bash
+mvn install                                  # build + all tests (spins up a throwaway PostgreSQL)
+mvn -f bootstrap/pom.xml quarkus:dev         # dev mode, live reload, ephemeral PostgreSQL on a random port
+```
+
+```bash
+curl -i -X POST localhost:8080/orders -H 'Content-Type: application/json' \
+  -d '{"customerId":"c-1","lines":[{"productId":"p-1","quantity":2,"unitPrice":99.50}]}'
+curl localhost:8080/orders/<id>
+```
+
+That's the whole golden path with zero setup — Dev Services provisions and wipes PostgreSQL for you.
+Read on for the architecture, how to point at a persistent local database instead, and how to use this
+repo as a template for your own service.
+
 ## Architecture, at helicopter level: ports and adapters
 
 This is an implementation of **Ports and Adapters** (also called **Hexagonal Architecture**), the pattern
@@ -62,6 +81,14 @@ This repo is meant to be cloned and renamed, not forked as-is. Two steps:
    you're meant to replace with your own aggregate, use cases, REST resource, entity and migration. Use the
    existing `Order` slice (one class/test per module) as the template for the shape each layer should take.
 
+**Renaming the local database.** `order_service` (used by the `local-db` profile, see "Run" below) is
+hardcoded in two files: `bootstrap/src/main/docker/init-db.sql` (`create database order_service;` plus the
+grants) and the `%local-db` default in `bootstrap/src/main/resources/application.properties`. Pass a third
+argument to `init.sh` to rewrite both at once, e.g. `./init.sh com.acme.shop shop shop_service`; the README
+prose mentioning `order_service` is left for you to update by hand. Production never hardcodes a database
+name — it always takes the full connection string from the `DB_URL` env var — so this only matters for
+local dev.
+
 If you're hosting this on GitHub, you can also mark the repo as a "Template repository" in Settings so
 `git clone` is replaced by the green "Use this template" button.
 
@@ -88,6 +115,10 @@ schemas" below); override either with the `DB_URL`, `DB_USERNAME`/`DB_PASSWORD` 
 `DB_MIGRATOR_USERNAME`/`DB_MIGRATOR_PASSWORD` (migrator role) env vars. Spin up a matching
 container once, bootstrapped with `bootstrap/src/main/docker/init-db.sql`:
 
+Before running this: Docker (or Podman) must be running, and port 5432 must be free — a
+system-installed Postgres or another container already listening there will make this fail with a
+port-bind error, not a clear message pointing at the cause.
+
 ```bash
 docker run -d --name db -p 5432:5432 \
   -e POSTGRES_PASSWORD=postgres \
@@ -98,7 +129,15 @@ docker run -d --name db -p 5432:5432 \
 
 `POSTGRES_PASSWORD` here is only for the image's own one-time bootstrap superuser — the app never
 uses it, since `init-db.sql` creates the real roles below. The named volume is what makes this
-container's data durable across restarts/recreation, not just across app restarts.
+container's data durable across restarts/recreation, not just across app restarts. The `migrator`/`app`/
+`readonly` passwords `init-db.sql` sets are plaintext defaults meant for this local container only —
+never reuse them against a real database.
+
+Verify the roles came up correctly before trusting the app to connect:
+
+```bash
+docker exec -it -e PGPASSWORD=app db psql -U app -d order_service -c '\dn'   # app role can connect, sees public + data schemas
+```
 
 To wipe it and start completely from scratch (fresh roles, fresh schema, no data), run
 `bootstrap/src/main/docker/reset-local-db.sh` — it removes the container and volume above and
